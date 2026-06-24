@@ -7,13 +7,14 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "vllm>=0.11.0",
-    "vllm-metal==0.1.0",
-    "mlx-lm==0.31.3",
-    "guidellm==0.6.1",
-    "lm-eval==0.4.12",
-    "openai>=1.99.1",
-    "requests>=2.32.3",
+    "vllm",
+    "vllm-metal",
+    "mlx-lm",
+    "guidellm",
+    "lm-eval",
+    "openai",
+    "requests",
+    "transformers<5",
     "matplotlib>=3.9.0"
 ]
 
