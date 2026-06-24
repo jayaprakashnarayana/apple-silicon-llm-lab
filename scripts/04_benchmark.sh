@@ -17,6 +17,7 @@ echo "This tests the OpenAI-compatible endpoint with concurrency levels 1, 4, 8.
 uv run guidellm benchmark run \
   --target "http://localhost:8000" \
   --model "models/Qwen3-14B-4bit" \
+  --data '{"prompt_tokens": 128, "output_tokens": 128}' \
   --rate-type concurrent \
   --rate "1,4,8" \
   --max-requests 10 \

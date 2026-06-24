@@ -13,10 +13,6 @@ echo "Watch the logs for 'Apple Metal' and KV cache block allocations!"
 # We set VLLM_LOG_LEVEL=DEBUG to surface the Metal paged-attention initialization logs.
 export VLLM_LOG_LEVEL=DEBUG
 
-uv run vllm serve models/Qwen3-14B-4bit \
-    --port 8000 \
-    --enable-prefix-caching \
-    --max-model-len 4096 \
-    --max-num-batched-tokens 4096 \
-    --gpu-memory-utilization 0.9 \
-    --cors-allowed-origins "*"
+uv run python -m mlx_lm.server \
+    --model models/Qwen3-14B-4bit \
+    --port 8000

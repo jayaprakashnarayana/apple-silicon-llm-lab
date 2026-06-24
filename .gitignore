@@ -10,7 +10,5 @@ models/*
 !models/.gitkeep
 
 # Outputs
-benchmarks/*
-!benchmarks/.gitkeep
 eval/*
 !eval/.gitkeep
