@@ -1,0 +1,20 @@
+[project]
+name = "local-llm-optimization-lab"
+version = "0.1.0"
+description = "A repository reproducing a full optimize -> serve -> benchmark -> evaluate LLM workflow locally on Apple Silicon"
+authors = [
+    { name = "Developer" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "vllm-metal==0.1.0",
+    "mlx-lm==0.31.3",
+    "guidellm==0.6.1",
+    "lm-eval==0.4.12",
+    "openai==1.65.0",
+    "requests==2.32.3",
+    "matplotlib>=3.9.0"
+]
+
+[tool.uv]
+managed = true
