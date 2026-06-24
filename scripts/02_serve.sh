@@ -12,10 +12,11 @@ echo "Watch the logs for 'Apple Metal' and KV cache block allocations!"
 # Start the OpenAI-compatible server.
 # We set VLLM_LOG_LEVEL=DEBUG to surface the Metal paged-attention initialization logs.
 export VLLM_LOG_LEVEL=DEBUG
-export VLLM_ATTENTION_BACKEND=MLX # just to be explicit, though vllm-metal handles this
 
 uv run vllm serve models/Qwen3-14B-4bit \
     --port 8000 \
     --enable-prefix-caching \
     --max-model-len 4096 \
-    --gpu-memory-utilization 0.9
+    --max-num-batched-tokens 4096 \
+    --gpu-memory-utilization 0.9 \
+    --cors-allowed-origins "*"

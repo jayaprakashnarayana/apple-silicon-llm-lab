@@ -57,19 +57,26 @@ Launch the OpenAI-compatible vLLM server with PagedAttention and MLX. Keep this 
 make serve
 ```
 
-### 3. Smoke Test
+### 3. Chat via Web UI (Browser)
+In a new terminal, you can launch a beautiful local chat interface that streams responses from your model:
+```bash
+make chat
+```
+*(This will open `src/chat.html` in your default browser and connect to `localhost:8000`)*
+
+### 4. Smoke Test
 In a new terminal, verify the server is responsive and handles continuous batching.
 ```bash
 make smoke-test
 ```
 
-### 4. Benchmark
+### 5. Benchmark
 Sweep concurrency levels to measure TTFT (Time To First Token), inter-token latency, and throughput.
 ```bash
 make benchmark
 ```
 
-### 5. Evaluate
+### 6. Evaluate
 Run LM-Eval Harness against GSM8K to quantify the model's accuracy post-quantization.
 ```bash
 make evaluate
