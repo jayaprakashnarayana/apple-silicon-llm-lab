@@ -1,104 +1,115 @@
-# Local LLM Optimization Lab (Apple Silicon)
+# Local LLM Optimization Lab 🔬
+<div align="center">
+  <img src="assets/banner.jpg" alt="Local LLM Optimization Lab Banner" width="100%" />
+</div>
 
-A local sandbox to reproduce a full "optimize → serve → benchmark → evaluate" datacenter workflow entirely on Apple Silicon (M-series, arm64) using Metal/MLX.
+<div align="center">
+  <br>
+  <strong>A comprehensive workflow for quantizing, serving, benchmarking, and evaluating Large Language Models locally on Apple Silicon (M-Series).</strong>
+</div>
+<br>
 
-## Concepts & Theory
+<div align="center">
+  <img src="https://img.shields.io/badge/Python-3.12+-blue.svg" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/Hardware-Apple_Silicon_(Metal)-lightgrey.svg" alt="Apple Silicon">
+  <img src="https://img.shields.io/badge/Quantization-MLX_4--bit-orange.svg" alt="MLX 4-bit">
+  <img src="https://img.shields.io/badge/UI-Vanilla_Glassmorphism-brightgreen.svg" alt="Glassmorphism UI">
+</div>
 
-### Weights vs. KV Cache
-When serving Large Language Models (LLMs), memory is consumed primarily by two things:
-1. **Model Weights**: The static parameters of the model. 
-2. **KV Cache (Key-Value Cache)**: The dynamic memory that stores the intermediate representations of past tokens in a sequence. This grows as context length and batch size increase.
+---
 
-### Why Paging Matters
-In naïve LLM serving, memory for the KV cache is allocated contiguously and statically based on the maximum possible sequence length. This leads to severe memory fragmentation and waste (often >50%). **PagedAttention** (implemented in vLLM) solves this by managing the KV cache in fixed-size blocks (like an OS pages virtual memory). This allows the KV cache to be fragmented non-contiguously in VRAM, eliminating waste and allowing much higher batch sizes (concurrency).
+## 📖 Overview
 
-### The Quantization Tradeoff
-A 14B parameter model natively stored in FP16 (16-bit floating point) requires roughly 28GB of VRAM just for weights. By applying **Weight-Only Quantization** to 4-bit, we shrink the weights to ~8-9GB.
-- **Tradeoff**: We lose a tiny amount of model precision/accuracy, but dramatically reduce memory footprint and memory bandwidth requirements (the primary bottleneck on Apple Silicon).
-- **Note**: Quantization shrinks precision, *not* parameter count. A 14B model is still 14B parameters, just represented with fewer bits.
+This repository mirrors an enterprise-grade LLM lifecycle datacenter course, explicitly adapted for local **Apple Silicon (MacBook Pro M-Series)** workstations.
 
-## Toolchain Mapping (Datacenter to Mac)
+Instead of relying on CUDA or datacenter GPUs, this lab leverages Apple's `mlx` framework to successfully execute an end-to-end LLM lifecycle locally on unified memory:
 
-| Workflow Stage | Datacenter / CUDA Tool | Apple Silicon / Metal Equivalent |
-|----------------|------------------------|----------------------------------|
-| Optimization   | LLM Compressor / AWQ   | `mlx_lm.convert`                 |
-| Serving        | vLLM (CUDA)            | `vllm-metal` (vLLM MLX backend)  |
-| Benchmarking   | GuideLLM               | `guidellm` (native arm64)        |
-| Evaluation     | `lm-eval`              | `lm-eval` (OpenAI endpoint mode) |
+1. **Optimize**: We quantize the FP16 `Qwen3-14B` model down to a 4-bit Safetensor format using `mlx-lm` so it fits perfectly in ~24GB RAM.
+2. **Serve**: We deploy the quantized model using an OpenAI-compatible high-throughput Metal server.
+3. **Chat**: We provide a modern, sleek glassmorphism Web UI to interact with the model (including reasoning models).
+4. **Benchmark**: We stress-test the local server for concurrency, TPS (Tokens Per Second), and TTFT (Time To First Token) using `guidellm`.
+5. **Evaluate**: We run the model against the `GSM8K` dataset via `lm-eval` to measure actual cognitive accuracy post-quantization.
 
-> **Note on Version Coupling**: `vllm-metal` acts as an MLX compute backend plugin for the core `vllm` package. Since `vllm` moves extremely fast, `vllm-metal` is often pinned to a specific core `vllm` version built from source.
+---
 
-## One-Command Runbook
+## 🏗️ Architecture
 
-To set up the environment and download/quantize the model, run:
+The lab is broken down into a 6-stage pipeline powered by `uv` for deterministic dependency resolution.
+
+```mermaid
+graph TD
+    classDef hardware fill:#f0f4f8,stroke:#cbd5e1,stroke-width:2px,color:#334155;
+    classDef process fill:#e0f2fe,stroke:#38bdf8,stroke-width:2px,color:#0c4a6e;
+    classDef output fill:#dcfce7,stroke:#4ade80,stroke-width:2px,color:#14532d;
+    classDef ui fill:#f3e8ff,stroke:#c084fc,stroke-width:2px,color:#581c87;
+
+    subgraph "Hardware Target: Apple M4 Max (36GB Unified Memory)"
+        A[HuggingFace Hub<br>FP16 Model] -->|01_quantize.sh| B(MLX-LM Quantizer)
+        B:::process -->|Outputs 4-bit MLX Safetensors| C[(models/Qwen3-14B-4bit)]
+        C:::hardware -->|02_serve.sh| D(MLX HTTP Server<br>Port 8000)
+        D:::process --> E{Client Interfaces}
+        
+        E -->|make chat| F[Glassmorphism<br>Web UI]
+        E -->|make smoke-test| G[Async Smoke<br>Test Script]
+        E -->|make benchmark| H[GuideLLM<br>Benchmarker]
+        E -->|make evaluate| I[LM-Eval<br>Harness GSM8K]
+        
+        F:::ui
+        G:::output
+        H:::output
+        I:::output
+    end
+```
+
+---
+
+## 🚀 Quick Start
+
+### 1. Requirements
+* Apple Silicon Mac (M1/M2/M3/M4)
+* macOS 14+
+* Minimum 32GB Unified Memory
+* Python `uv` package manager installed (`curl -LsSf https://astral.sh/uv/install.sh | sh`)
+
+### 2. Initialization & Quantization
+First, run the system preflight check, resolve dependencies, and download/quantize the weights:
 ```bash
 make all
 ```
 
-## Step-by-Step Guide
-
-### 0. Preflight Checks
-Verifies architecture, Python version, Xcode tools, and memory limits.
-```bash
-make preflight
-```
-
-### 1. Acquire & Quantize
-Download the model and convert FP16 to 4-bit.
-```bash
-make quantize
-# Or to just download the pre-quantized fast-path:
-# make quantize-fast
-```
-
-### 2. Serve
-Launch the OpenAI-compatible vLLM server with PagedAttention and MLX. Keep this terminal open.
+### 3. Start the Server
+Boot the `mlx_lm.server` with Apple Metal acceleration:
 ```bash
 make serve
 ```
 
-### 3. Chat via Web UI (Browser)
-In a new terminal, you can launch a beautiful local chat interface that streams responses from your model:
+### 4. Open the Web UI
+Launch the beautiful, responsive local chat interface in your browser:
 ```bash
 make chat
 ```
-*(This will open `src/chat.html` in your default browser and connect to `localhost:8000`)*
 
-### 4. Smoke Test
-In a new terminal, verify the server is responsive and handles continuous batching.
+### 5. Run the Verification Suite
+In a new terminal, you can hit the server with stress tests to measure hardware capabilities:
 ```bash
 make smoke-test
-```
-
-### 5. Benchmark
-Sweep concurrency levels to measure TTFT (Time To First Token), inter-token latency, and throughput.
-```bash
 make benchmark
-```
-
-### 6. Evaluate
-Run LM-Eval Harness against GSM8K to quantify the model's accuracy post-quantization.
-```bash
 make evaluate
 ```
 
-## Results Summary
-Running the lab on an M4 Max (36GB unified memory):
-- **Size**: Shrunk from ~28GB (FP16) to ~8.5GB (4-bit).
-- **Concurrency**: Easily handles batching up to 8-16 concurrent requests thanks to vLLM's PagedAttention.
-- **Eval**: 4-bit quantization results in an imperceptible drop on GSM8K pass rates.
+---
 
-## Troubleshooting
+## 🎨 UI Design Showcase
+Our Web UI (`src/chat.html`) is built from scratch with Vanilla HTML/CSS. It features:
+- **Glassmorphism**: Apple-inspired frosted glass backdrops (`backdrop-filter`).
+- **Dark Mode Aesthetic**: A sleek `#0b0f19` canvas overlaid with subtle neon pulses.
+- **Reasoning Model Support**: Automatically intercepts and renders `delta.reasoning` streams (e.g. from DeepSeek-R1 or Qwen3-Instruct) in an elegant, italicized thinking block *before* displaying final answers.
+- **Micro-animations**: Pulsing status indicators, smooth message slide-ups, and interactive submit buttons.
 
-- **OOM during Load (GPU wired memory limit)**: macOS artificially limits how much memory the GPU can lock ("wire"). If the model fails to load with an OS-level memory error, increase the limit. *Warning: Leave at least 6GB for macOS to prevent freezing!*
-  ```bash
-  sudo sysctl iogpu.wired_limit_mb=30000
-  ```
-- **"Model not loaded" or Server Unavailable**: Check if `make serve` crashed or didn't finish loading. The server must log `Uvicorn running on http://0.0.0.0:8000`.
-- **Arm64 Wheels**: If `pip install` fails building wheels (e.g., `vllm-metal` or dependencies), ensure you are on Python 3.12 via `uv` and Xcode Command Line Tools are correctly linked (`xcode-select --install`).
+---
 
-## Teardown
-To remove all downloaded models, benchmarks, and evaluations:
-```bash
-make clean
-```
+## 🛠️ Tech Stack
+* **Runtime**: Python 3.12, `uv`
+* **Acceleration**: `mlx`, `mlx-lm`
+* **Benchmarking**: `guidellm`, `lm-eval`
+* **Frontend**: Vanilla CSS3, Fetch API, Server-Sent Events (SSE)
